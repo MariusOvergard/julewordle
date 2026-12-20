@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Jule-Wordle 🎄</title>
+<link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Nunito:wght@700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg1: #0b1d3a;
+    --bg2: #12355b;
+    --red: #c62828;
+    --green: #2e7d32;
+    --gold: #f9c74f;
+    --gray: #4b5563;
+    --tile: rgba(255,255,255,0.08);
+    --border: rgba(255,255,255,0.35);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: 'Nunito', sans-serif;
+    color: #fff;
+    background: radial-gradient(ellipse at top, var(--bg2), var(--bg1) 70%);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #snow { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
+
+  .lights {
+    position: relative; z-index: 2;
+    width: 100%; height: 34px;
+    display: flex; justify-content: space-around;
+    border-top: 3px solid #1b3a1b;
+  }
+  .lights span {
+    width: 12px; height: 20px; border-radius: 50%;
+    margin-top: 4px;
+    animation: blink 1.6s infinite alternate;
+  }
+  .lights span:nth-child(4n+1) { background: #ff4d4d; color: #ff4d4d; }
+  .lights span:nth-child(4n+2) { background: #ffd93d; color: #ffd93d; animation-delay: .4s; }
+  .lights span:nth-child(4n+3) { background: #4dff88; color: #4dff88; animation-delay: .8s; }
+  .lights span:nth-child(4n)   { background: #4dc3ff; color: #4dc3ff; animation-delay: 1.2s; }
+  @keyframes blink {
+    from { opacity: .35; box-shadow: none; }
+    to   { opacity: 1; box-shadow: 0 0 12px 3px currentColor; }
+  }
+
+  header { position: relative; z-index: 2; text-align: center; padding: 4px 10px 6px; }
+  h1 {
+    font-family: 'Mountains of Christmas', cursive;
+    font-size: clamp(2rem, 8vw, 3rem);
+    color: var(--gold);
+    text-shadow: 0 0 10px rgba(249,199,79,.6), 2px 2px 0 var(--red);
+  }
+  .sub { font-size: .9rem; opacity: .85; }
+  .count { font-size: .85rem; color: var(--gold); margin-top: 2px; }
+
+  #board-wrap {
+    position: relative; z-index: 2;
+    flex: 1; width: 100%;
+    overflow-y: auto;
+    display: flex; justify-content: center;
+    padding: 8px 16px;
+    scroll-behavior: smooth;
+  }
+  #board { display: flex; flex-direction: column; gap: 6px; }
+  .row { display: flex; gap: 6px; }
+  .row.shake { animation: shake .4s; }
+  @keyframes shake {
+    20%, 60% { transform: translateX(-8px); }
+    40%, 80% { transform: translateX(8px); }
+  }
+  .tile {
+    width: clamp(48px, 15vw, 60px); height: clamp(48px, 15vw, 60px);
+    border: 2px solid var(--border);
+    border-radius: 8px;
+    background: var(--tile);
+    display: flex; align-items: center; justify-content: center;
+    font-size: clamp(1.6rem, 7vw, 2rem); font-weight: 800;
+    text-transform: uppercase;
+    backdrop-filter: blur(2px);
+  }
+  .tile.filled { border-color: #fff; animation: pop .1s; }
+  @keyframes pop { 50% { transform: scale(1.1); } }
+  .tile.flip { animation: flip .5s ease forwards; }
+  @keyframes flip {
+    0% { transform: rotateX(0); }
+    50% { transform: rotateX(90deg); }
+    100% { transform: rotateX(0); }
+  }
+  .tile.correct { background: var(--green); border-color: var(--green); box-shadow: 0 0 10px rgba(76,175,80,.6); }
+  .tile.present { background: #d4a017; border-color: #d4a017; }
+  .tile.absent  { background: var(--gray); border-color: var(--gray); }
+  .tile.win { animation: jump .5s ease; }
+  @keyframes jump { 40% { transform: translateY(-20px); } }
+
+  #keyboard {
+    position: relative; z-index: 2;
+    width: 100%; max-width: 520px;
+    padding: 8px 6px 14px;
+  }
+  .krow { display: flex; justify-content: center; gap: 5px; margin-bottom: 6px; }
+  .key {
+    flex: 1; max-width: 44px; height: 54px;
+    border: none; border-radius: 6px;
+    background: rgba(255,255,255,0.85);
+    color: #0b1d3a;
+    font-family: inherit; font-weight: 800; font-size: 1.05rem;
+    cursor: pointer;
+    transition: transform .05s;
+  }
+  .key:active { transform: scale(.93); }
+  .key.wide { max-width: 72px; flex: 1.6; font-size: .8rem; }
+  .key.enter { background: var(--red); color: #fff; }
+  .key.correct { background: var(--green); color: #fff; }
+  .key.present { background: #d4a017; color: #fff; }
+  .key.absent  { background: var(--gray); color: #ddd; }
+
+  #toast {
+    position: fixed; top: 110px; left: 50%; transform: translateX(-50%);
+    background: #fff; color: var(--bg1);
+    padding: 10px 18px; border-radius: 8px; font-weight: 800;
+    opacity: 0; transition: opacity .3s; z-index: 10; pointer-events: none;
+  }
+  #toast.show { opacity: 1; }
+
+  #win {
+    position: fixed; inset: 0; z-index: 20;
+    display: none; align-items: center; justify-content: center;
+    background: rgba(5,15,35,.75);
+  }
+  #win.show { display: flex; }
+  .card {
+    background: linear-gradient(160deg, var(--red), #8e1b1b);
+    border: 4px solid var(--gold);
+    border-radius: 18px;
+    padding: 28px 30px; text-align: center; max-width: 90%;
+    box-shadow: 0 0 40px rgba(249,199,79,.5);
+    animation: zoom .5s cubic-bezier(.2,1.6,.4,1);
+  }
+  @keyframes zoom { from { transform: scale(.3); opacity: 0; } }
+  .card .big { font-size: 4rem; }
+  .card h2 { font-family: 'Mountains of Christmas', cursive; font-size: 2.6rem; color: var(--gold); }
+  .card p { margin: 8px 0 18px; font-size: 1.1rem; }
+  .card button {
+    background: var(--gold); color: #5a1010; border: none;
+    padding: 12px 22px; border-radius: 10px;
+    font-family: inherit; font-weight: 800; font-size: 1rem; cursor: pointer;
+  }
+</style>
+</head>
+<body>
+<canvas id="snow"></canvas>
+
+<div class="lights" id="lights"></div>
+
+<header>
+  <h1>🎄 Jule-Wordle 🎅</h1>
+  <div class="sub">Gjett det hemmelige juleordet på 5 bokstaver!</div>
+  <div class="count" id="count">Forsøk: 0 ⭐ Ubegrenset med forsøk</div>
+</header>
+
+<div id="board-wrap"><div id="board"></div></div>
+
+<div id="keyboard"></div>
+<div id="toast"></div>
+
+<div id="win">
+  <div class="card">
+    <div class="big">🛷🎁</div>
+    <h2>God jul!</h2>
+    <p id="winText"></p>
+    <button onclick="location.reload()">Spill igjen 🎄</button>
+  </div>
+</div>
+
+<script>
+  const SOLUTION = "SLEDE";
+  const LEN = 5;
+
+  const board = document.getElementById("board");
+  const wrap = document.getElementById("board-wrap");
+  const kb = document.getElementById("keyboard");
+  const countEl = document.getElementById("count");
+
+  let current = "";
+  let rowEl = null;
+  let attempts = 0;
+  let done = false;
+  let busy = false;
+  const keyState = {};
+
+  // julelys
+  const lights = document.getElementById("lights");
+  for (let i = 0; i < 18; i++) lights.appendChild(document.createElement("span"));
+
+  function newRow() {
+    rowEl = document.createElement("div");
+    rowEl.className = "row";
+    for (let i = 0; i < LEN; i++) {
+      const t = document.createElement("div");
+      t.className = "tile";
+      rowEl.appendChild(t);
+    }
+    board.appendChild(rowEl);
+    wrap.scrollTop = wrap.scrollHeight;
+  }
+
+  function render() {
+    [...rowEl.children].forEach((t, i) => {
+      const ch = current[i] || "";
+      if (t.textContent !== ch) {
+        t.textContent = ch;
+        t.classList.toggle("filled", !!ch);
+      }
+    });
+  }
+
+  function toast(msg) {
+    const el = document.getElementById("toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(toast.t);
+    toast.t = setTimeout(() => el.classList.remove("show"), 1400);
+  }
+
+  function score(guess) {
+    const res = Array(LEN).fill("absent");
+    const left = {};
+    for (let i = 0; i < LEN; i++) {
+      if (guess[i] === SOLUTION[i]) res[i] = "correct";
+      else left[SOLUTION[i]] = (left[SOLUTION[i]] || 0) + 1;
+    }
+    for (let i = 0; i < LEN; i++) {
+      if (res[i] !== "correct" && left[guess[i]]) {
+        res[i] = "present";
+        left[guess[i]]--;
+      }
+    }
+    return res;
+  }
+
+  const rank = { absent: 1, present: 2, correct: 3 };
+
+  function submit() {
+    if (current.length < LEN) {
+      rowEl.classList.remove("shake");
+      void rowEl.offsetWidth;
+      rowEl.classList.add("shake");
+      toast("For få bokstaver! ❄️");
+      return;
+    }
+    busy = true;
+    attempts++;
+    countEl.textContent = `Forsøk: ${attempts} ⭐ Ubegrenset med forsøk`;
+    const guess = current;
+    const res = score(guess);
+    const tiles = [...rowEl.children];
+    tiles.forEach((t, i) => {
+      setTimeout(() => {
+        t.classList.add("flip");
+        setTimeout(() => t.classList.add(res[i]), 250);
+      }, i * 250);
+    });
+    setTimeout(() => {
+      for (let i = 0; i < LEN; i++) {
+        const ch = guess[i];
+        if (!keyState[ch] || rank[res[i]] > rank[keyState[ch]]) keyState[ch] = res[i];
+        const k = kb.querySelector(`[data-key="${ch}"]`);
+        if (k) { k.classList.remove("absent","present","correct"); k.classList.add(keyState[ch]); }
+      }
+      if (guess === SOLUTION) {
+        done = true;
+        tiles.forEach((t, i) => setTimeout(() => t.classList.add("win"), i * 100));
+        setTimeout(win, 900);
+      } else {
+        const msgs = ["Prøv igjen! 🎄", "Nesten! ⛄", "Ikke gi opp! 🎅", "Du klarer det! 🦌", "Fortsett! ❄️"];
+        if (res.includes("correct") || res.includes("present")) toast(msgs[attempts % msgs.length]);
+        current = "";
+        newRow();
+      }
+      busy = false;
+    }, LEN * 250 + 300);
+  }
+
+  function win() {
+    document.getElementById("winText").innerHTML =
+      `Du fant ordet <b>SLEDE</b> på ${attempts} forsøk! 🎉`;
+    document.getElementById("win").classList.add("show");
+    burst = true;
+  }
+
+  function press(key) {
+    if (done || busy) return;
+    if (key === "ENTER") return submit();
+    if (key === "BACK") { current = current.slice(0, -1); return render(); }
+    if (current.length < LEN && /^[A-ZÆØÅ]$/.test(key)) { current += key; render(); }
+  }
+
+  // tastatur
+  const layout = [
+    "QWERTYUIOPÅ".split(""),
+    "ASDFGHJKLØÆ".split(""),
+    ["ENTER", ..."ZXCVBNM".split(""), "BACK"],
+  ];
+  layout.forEach(r => {
+    const row = document.createElement("div");
+    row.className = "krow";
+    r.forEach(k => {
+      const b = document.createElement("button");
+      b.className = "key";
+      b.dataset.key = k;
+      if (k === "ENTER") { b.textContent = "GJETT"; b.classList.add("wide", "enter"); }
+      else if (k === "BACK") { b.textContent = "⌫"; b.classList.add("wide"); }
+      else b.textContent = k;
+      b.addEventListener("click", () => { press(k); b.blur(); });
+      row.appendChild(b);
+    });
+    kb.appendChild(row);
+  });
+
+  document.addEventListener("keydown", e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === "Enter") press("ENTER");
+    else if (e.key === "Backspace") press("BACK");
+    else if (e.key.length === 1) press(e.key.toUpperCase());
+  });
+
+  newRow();
+
+  // ❄️ snø
+  const c = document.getElementById("snow");
+  const ctx = c.getContext("2d");
+  let flakes = [];
+  let burst = false;
+  function resize() { c.width = innerWidth; c.height = innerHeight; }
+  addEventListener("resize", resize);
+  resize();
+  function makeFlake(top) {
+    return {
+      x: Math.random() * c.width,
+      y: top ? -10 : Math.random() * c.height,
+      r: Math.random() * 3 + 1,
+      s: Math.random() * 1 + 0.5,
+      d: Math.random() * Math.PI * 2,
+    };
+  }
+  for (let i = 0; i < 120; i++) flakes.push(makeFlake(false));
+  const confetti = [];
+  const colors = ["#ff4d4d", "#ffd93d", "#4dff88", "#4dc3ff", "#ffffff"];
+  function loop() {
+    ctx.clearRect(0, 0, c.width, c.height);
+    ctx.fillStyle = "rgba(255,255,255,0.85)";
+    for (const f of flakes) {
+      f.y += f.s;
+      f.d += 0.01;
+      f.x += Math.sin(f.d) * 0.5;
+      if (f.y > c.height + 5) Object.assign(f, makeFlake(true));
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (burst && confetti.length < 300) {
+      for (let i = 0; i < 6; i++) confetti.push({
+        x: Math.random() * c.width, y: -10,
+        vx: (Math.random() - .5) * 2, vy: Math.random() * 2 + 2,
+        rot: Math.random() * 6, col: colors[Math.floor(Math.random() * colors.length)],
+      });
+    }
+    for (const p of confetti) {
+      p.x += p.vx; p.y += p.vy; p.rot += 0.1;
+      ctx.save();
+      ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+      ctx.fillStyle = p.col;
+      ctx.fillRect(-4, -2, 8, 4);
+      ctx.restore();
+    }
+    requestAnimationFrame(loop);
+  }
+  loop();
+</script>
+</body>
+</html>
